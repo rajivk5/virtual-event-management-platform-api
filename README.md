@@ -1,21 +1,57 @@
 # Virtual Event Management API
 
-An in-memory Node.js and Express REST API with JWT authentication, bcrypt password hashing, organizer/attendee roles, and event registration.
-
-## Architecture
-
-The project follows MVC-style separation: `routes/` maps HTTP paths to controller actions, `controllers/` validates requests and builds responses, and `models/` owns in-memory user/event data and operations. `middleware/` handles authentication and organizer ownership; `services/` contains the registration notification adapter.
+A Node.js and Express REST API for creating virtual events and managing attendee registrations. It uses MongoDB through Mongoose, JWT authentication, bcrypt password hashing, and organizer/attendee roles.
 
 ## Setup
 
-Requires Node.js 18 or newer.
+Requires Node.js 18 or newer and a running MongoDB server.
 
 ```sh
 npm install
+```
+
+Create your local settings file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS or Linux, use `cp .env.example .env`. Start the API:
+
+```sh
 npm start
 ```
 
-The API listens on port `3000` by default. Set `PORT` to change it. Set `JWT_SECRET` to a strong private value; it is required when `NODE_ENV=production`. The development fallback is for local use only. Data is held in memory and resets when the process restarts.
+The server loads `.env` and waits for MongoDB before accepting requests. If the database is unreachable or the URI is missing, startup exits with a clear error.
+
+### Environment variables
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `MONGODB_URI` | Yes | None | MongoDB connection string. The example uses a local MongoDB database without credentials. |
+| `PORT` | No | `3000` | HTTP port for the API. |
+| `JWT_SECRET` | In production | Development-only value | Secret used to sign access tokens. Set a strong private value in production; never commit it. |
+
+`.env.example` contains only a local MongoDB URI and port. Add credentials and a production JWT secret to your ignored `.env` or deployment environment, not to the example file.
+
+## Architecture and request flow
+
+The code uses a small MVC structure:
+
+- `routes/` maps HTTP methods and paths to controller actions.
+- `middleware/` verifies JWTs, checks roles and organizer ownership, and forwards async errors.
+- `controllers/` validates request data, calls models, and shapes JSON responses.
+- `models/` defines Mongoose schemas and database operations.
+- `services/` contains side effects such as registration notifications.
+- `config/` contains authentication and MongoDB connection setup.
+
+A request enters through a route, passes any required authorization middleware, and reaches a controller. The controller validates the input and asks a model to read or update MongoDB. It then returns a JSON response. Registering for an event saves the registration before awaiting the notification service.
+
+### Data models
+
+**User** documents store a name, normalized unique email, bcrypt password hash, and role (`organizer` or `attendee`). Password hashes are excluded from normal queries and never returned in API responses.
+
+**Event** documents store the title, description, date, location, capacity, and organizer's user ID. Registrations are embedded records containing an attendee's user ID and registration time. Event responses expose `attendeeCount`, not the embedded registration details.
 
 ## API
 
@@ -58,3 +94,5 @@ Registration confirmation is sent through an async notification service backed b
 ```sh
 npm test
 ```
+
+Tests use `mongodb-memory-server` to start a temporary local MongoDB instance, so they need no database credentials or configured `.env`. On the first run, it may download the MongoDB binary for your platform.

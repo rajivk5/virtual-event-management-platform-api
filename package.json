@@ -2,7 +2,7 @@
   "name": "virtual-event-management-api",
   "version": "1.0.0",
   "private": true,
-  "description": "In-memory REST API for virtual event management",
+  "description": "MongoDB-backed REST API for virtual event management",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -13,7 +13,12 @@
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
+    "dotenv": "^16.6.1",
     "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.24.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.2.3"
   }
 }

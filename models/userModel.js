@@ -1,33 +1,34 @@
-const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
 
-const users = [];
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ['organizer', 'attendee'], default: 'attendee' },
+  },
+  { timestamps: true },
+);
+
+const User = mongoose.models.User || mongoose.model('User', userSchema);
 
 async function createUser({ name, email, password, role }) {
-  const normalizedEmail = email.trim().toLowerCase();
-  if (users.some((user) => user.email === normalizedEmail)) return null;
-
-  const user = {
-    id: crypto.randomUUID(),
-    name: name.trim(),
-    email: normalizedEmail,
-    passwordHash: await bcrypt.hash(password, 10),
-    role,
-  };
-  users.push(user);
-  return user;
+  const passwordHash = await bcrypt.hash(password, 10);
+  try {
+    return await User.create({ name, email: email.trim().toLowerCase(), passwordHash, role });
+  } catch (error) {
+    if (error.code === 11000) return null;
+    throw error;
+  }
 }
 
 function findUserByEmail(email) {
-  return users.find((user) => user.email === email.trim().toLowerCase()) || null;
+  return User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash').exec();
 }
 
-async function verifyPassword(user, password) {
+function verifyPassword(user, password) {
   return bcrypt.compare(password, user.passwordHash);
 }
 
-function resetUsers() {
-  users.length = 0;
-}
-
-module.exports = { createUser, findUserByEmail, resetUsers, verifyPassword };
+module.exports = { User, createUser, findUserByEmail, verifyPassword };

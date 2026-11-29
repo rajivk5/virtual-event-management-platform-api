@@ -29,7 +29,7 @@ async function register(req, res, next) {
     if (!['organizer', 'attendee'].includes(role)) {
       return sendError(res, 400, 'Role must be organizer or attendee');
     }
-    if (findUserByEmail(email)) return sendError(res, 409, 'Email is already registered');
+    if (await findUserByEmail(email)) return sendError(res, 409, 'Email is already registered');
 
     const user = await createUser({ name, email, password, role });
     if (!user) return sendError(res, 409, 'Email is already registered');
@@ -45,7 +45,7 @@ async function login(req, res, next) {
     if (typeof email !== 'string' || typeof password !== 'string') {
       return sendError(res, 400, 'Email and password are required');
     }
-    const user = findUserByEmail(email);
+    const user = await findUserByEmail(email);
     if (!user || !(await verifyPassword(user, password))) {
       return sendError(res, 401, 'Invalid email or password');
     }

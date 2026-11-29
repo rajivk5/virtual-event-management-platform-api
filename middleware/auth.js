@@ -27,14 +27,18 @@ function requireRole(role) {
   };
 }
 
-function requireEventOwner(req, res, next) {
-  const event = findEventById(req.params.id);
-  if (!event) return sendError(res, 404, 'Event not found');
-  if (event.organizerId !== req.user.id) {
-    return sendError(res, 403, 'You can only manage your own events');
+async function requireEventOwner(req, res, next) {
+  try {
+    const event = await findEventById(req.params.id);
+    if (!event) return sendError(res, 404, 'Event not found');
+    if (event.organizerId.toString() !== req.user.id) {
+      return sendError(res, 403, 'You can only manage your own events');
+    }
+    req.event = event;
+    return next();
+  } catch (error) {
+    return next(error);
   }
-  req.event = event;
-  return next();
 }
 
 module.exports = { requireAuth, requireEventOwner, requireRole };

@@ -1,86 +1,106 @@
-const crypto = require('node:crypto');
+const mongoose = require('mongoose');
 
-const events = [];
+const registrationSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    registeredAt: { type: Date, default: Date.now, required: true },
+  },
+  { _id: false },
+);
 
-function createEvent({ title, description, date, location, capacity, organizerId }) {
-  const event = {
-    id: crypto.randomUUID(),
-    title: title.trim(),
-    description: description.trim(),
-    date,
-    location: location.trim(),
-    capacity,
-    organizerId,
-    registrations: [],
-  };
-  events.push(event);
-  return event;
+const eventSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    description: { type: String, default: '', trim: true },
+    date: { type: Date, required: true },
+    location: { type: String, required: true, trim: true },
+    capacity: { type: Number, required: true, min: 1 },
+    organizerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    registrations: { type: [registrationSchema], default: [] },
+  },
+  { timestamps: true },
+);
+
+const Event = mongoose.models.Event || mongoose.model('Event', eventSchema);
+
+function isValidId(id) {
+  return mongoose.isValidObjectId(id);
+}
+
+function createEvent(eventData) {
+  return Event.create(eventData);
 }
 
 function listEvents() {
-  return events;
+  return Event.find().sort({ _id: 1 }).exec();
 }
 
 function findEventById(id) {
-  return events.find((event) => event.id === id) || null;
+  if (!isValidId(id)) return null;
+  return Event.findById(id).exec();
 }
 
-function updateEvent(event, updates) {
-  if (updates.title !== undefined) event.title = updates.title.trim();
-  if (updates.description !== undefined) event.description = updates.description.trim();
-  if (updates.date !== undefined) event.date = updates.date;
-  if (updates.location !== undefined) event.location = updates.location.trim();
-  if (updates.capacity !== undefined) event.capacity = updates.capacity;
-  return event;
+async function updateEvent(event, updates) {
+  for (const [field, value] of Object.entries(updates)) {
+    if (value !== undefined) event[field] = value;
+  }
+  return event.save();
 }
 
 function deleteEvent(event) {
-  const index = events.indexOf(event);
-  if (index !== -1) events.splice(index, 1);
+  return event.deleteOne();
 }
 
-function addRegistration(event, userId) {
-  if (event.registrations.some((registration) => registration.userId === userId)) {
+async function addRegistration(eventId, userId) {
+  if (!isValidId(eventId)) return { error: 'not-found' };
+  const updatedEvent = await Event.findOneAndUpdate(
+    {
+      _id: eventId,
+      'registrations.userId': { $ne: userId },
+      $expr: { $lt: [{ $size: '$registrations' }, '$capacity'] },
+    },
+    { $push: { registrations: { userId, registeredAt: new Date() } } },
+    { new: true, runValidators: true },
+  ).exec();
+
+  if (updatedEvent) {
+    const registration = updatedEvent.registrations.find((item) => item.userId.toString() === userId);
+    return { event: updatedEvent, registration };
+  }
+
+  const event = await findEventById(eventId);
+  if (!event) return { error: 'not-found' };
+  if (event.registrations.some((item) => item.userId.toString() === userId)) {
     return { error: 'duplicate' };
   }
-  if (event.registrations.length >= event.capacity) return { error: 'full' };
-
-  const registration = { userId, registeredAt: new Date().toISOString() };
-  event.registrations.push(registration);
-  return { registration };
+  return { error: 'full' };
 }
 
-function findRegistration(event, userId) {
-  return event.registrations.find((registration) => registration.userId === userId) || null;
+async function removeRegistration(event, userId) {
+  const updatedEvent = await Event.findOneAndUpdate(
+    { _id: event._id, 'registrations.userId': userId },
+    { $pull: { registrations: { userId } } },
+    { new: true },
+  ).exec();
+  return Boolean(updatedEvent);
 }
 
-function removeRegistration(event, userId) {
-  const index = event.registrations.findIndex((registration) => registration.userId === userId);
-  if (index === -1) return false;
-  event.registrations.splice(index, 1);
-  return true;
-}
-
-function listUserRegistrations(userId) {
-  return events.flatMap((event) => {
-    const registration = findRegistration(event, userId);
+async function listUserRegistrations(userId) {
+  const userEvents = await Event.find({ 'registrations.userId': userId }).sort({ _id: 1 }).exec();
+  return userEvents.flatMap((event) => {
+    const registration = event.registrations.find((item) => item.userId.toString() === userId);
     return registration ? [{ event, registeredAt: registration.registeredAt }] : [];
   });
 }
 
-function resetEvents() {
-  events.length = 0;
-}
-
 module.exports = {
+  Event,
   addRegistration,
   createEvent,
   deleteEvent,
   findEventById,
-  findRegistration,
   listEvents,
   listUserRegistrations,
   removeRegistration,
-  resetEvents,
   updateEvent,
 };

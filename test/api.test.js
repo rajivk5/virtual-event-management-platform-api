@@ -1,13 +1,29 @@
-const { afterEach, beforeEach, test } = require('node:test');
+const { after, afterEach, before, beforeEach, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { app, notificationEvents, resetState } = require('../app');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const { app } = require('../app');
+const { connectDatabase, disconnectDatabase } = require('../config/database');
+const { Event } = require('../models/eventModel');
+const { User } = require('../models/userModel');
+const { notificationEvents } = require('../services/notificationService');
 
 let server;
 let baseUrl;
+let mongoServer;
+
+before(async () => {
+  mongoServer = await MongoMemoryServer.create({ instance: { dbName: 'virtual-events-test' } });
+  await connectDatabase(mongoServer.getUri());
+});
+
+after(async () => {
+  await disconnectDatabase();
+  await mongoServer.stop();
+});
 
 beforeEach(async () => {
-  resetState();
+  await Promise.all([User.deleteMany({}), Event.deleteMany({})]);
   server = app.listen(0);
   await once(server, 'listening');
   baseUrl = `http://127.0.0.1:${server.address().port}`;
