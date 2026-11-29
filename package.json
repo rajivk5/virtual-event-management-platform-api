@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "MongoDB-backed REST API for virtual event management",
-  "main": "server.js",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
     "test": "node --test"
   },
   "engines": {
