@@ -2,6 +2,10 @@
 
 An in-memory Node.js and Express REST API with JWT authentication, bcrypt password hashing, organizer/attendee roles, and event registration.
 
+## Architecture
+
+The project follows MVC-style separation: `routes/` maps HTTP paths to controller actions, `controllers/` validates requests and builds responses, and `models/` owns in-memory user/event data and operations. `middleware/` handles authentication and organizer ownership; `services/` contains the registration notification adapter.
+
 ## Setup
 
 Requires Node.js 18 or newer.
