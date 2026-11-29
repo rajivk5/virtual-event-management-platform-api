@@ -1,0 +1,19 @@
+{
+  "name": "virtual-event-management-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-memory REST API for virtual event management",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
