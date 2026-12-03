@@ -1,38 +1,37 @@
-
 const mongoose = require("mongoose");
 require("dotenv").config();
 
-const id = process.env.MONGO_ID;
-const pass = process.env.MONGO_PASS;
+const { MONGO_ID, MONGO_PASS } = process.env;
 
-async function connectDatabase() {
-  try {
-    if (!id || !pass) {
-      throw new Error("MongoDB credentials are missing");
-    }
-
-    await mongoose.connect(
-      `mongodb+srv://${encodeURIComponent(id)}:${encodeURIComponent(pass)}@cluster0.hbxy7dt.mongodb.net/test-app`
-    );
-
-    console.log("MongoDB connected successfully");
-
-    return mongoose.connection;
-
-  } catch (error) {
-    throw new Error(
-      `Failed to connect to MongoDB: ${error.message}`,
-      { cause: error }
-    );
+const getMongoURI = () => {
+  if (!MONGO_ID || !MONGO_PASS) {
+    throw new Error("MongoDB credentials are missing");
   }
-}
 
-async function disconnectDatabase() {
-  await mongoose.disconnect();
-  console.log("MongoDB disconnected");
-}
+  return `mongodb+srv://${encodeURIComponent(MONGO_ID)}:${encodeURIComponent(MONGO_PASS)}@cluster0.hbxy7dt.mongodb.net/test-app`;
+};
+
+const connectDatabase = async (uri = getMongoURI()) => {
+  try {
+    await mongoose.connect(uri);
+    console.log("MongoDB connected successfully");
+  } catch (error) {
+    console.error("MongoDB connection failed:", error.message);
+    throw error;
+  }
+};
+
+const disconnectDatabase = async () => {
+  try {
+    await mongoose.disconnect();
+    console.log("MongoDB disconnected successfully");
+  } catch (error) {
+    console.error("MongoDB disconnection failed:", error.message);
+    throw error;
+  }
+};
 
 module.exports = {
   connectDatabase,
-  disconnectDatabase
+  disconnectDatabase,
 };

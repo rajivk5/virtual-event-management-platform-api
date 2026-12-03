@@ -21,6 +21,12 @@ const eventSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+eventSchema.index({
+  'registrations.userId': 1,
+  _id: 1
+});
+
+
 const Event = mongoose.models.Event || mongoose.model('Event', eventSchema);
 
 function isValidId(id) {
